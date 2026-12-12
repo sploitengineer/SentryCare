@@ -115,3 +115,6 @@ team_notes/
 
 # Local helper output
 video_output/
+
+# Private planning files
+FRS Use Case_Features*.xlsx

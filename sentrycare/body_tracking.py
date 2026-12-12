@@ -50,8 +50,6 @@ class TrackerSettings:
     min_confidence: float = 0.2         # fallen people often score low (odd pose, partly out of frame)
     handoff_distance: float = 0.35      # max centre distance (frame fraction) to inherit a lost track
     keypoint_confidence: float = 0.5
-    max_check_seconds: float = 6.0      # a seen fall still 'checking' after this long is alerted
-    lying_alert_seconds: float = 30.0   # someone found lying (no fall seen) this long is alerted
 
 
 class Point:
@@ -87,8 +85,6 @@ class PersonTrack:
         self.state = NORMAL
         self.lying = False
         self.descent_seen = False             # a drop was observed during the current down episode
-        self.episode_start = None             # when the current down episode (after a seen drop) began
-        self.lying_since = None               # when the person was first seen lying without a seen drop
 
     def update(self, box_norm, landmarks, frame_h, frame_w, now):
         s = self.settings
@@ -116,25 +112,13 @@ class PersonTrack:
         # couple of seconds, but a fall that was seen happening stays a fall until the person recovers.
         if fsm_state == NORMAL:
             self.descent_seen = False
-            self.episode_start = None
         elif self.fsm.fall_motion_active_at(now):
             self.descent_seen = True
         if fsm_state != NORMAL and not self.descent_seen:
             # Down/horizontal posture but no descent was observed (e.g. already lying on a sofa, or
             # entered view on the floor). Not alerted as a fall; shown as LYING for review.
             self.down_since = self.down_anchor = None
-            if self.lying_since is None:
-                self.lying_since = now
-            # Found lying (e.g. camera panned to someone already on the floor) for too long: alert.
-            self.state = CONFIRMED_FALL if now - self.lying_since >= s.lying_alert_seconds else LYING
-            return self.state
-        self.lying_since = None
-        if fsm_state != NORMAL and self.episode_start is None:
-            self.episode_start = now
-        if fsm_state != NORMAL and now - self.episode_start >= s.max_check_seconds:
-            # A drop was seen and the person has stayed down this long, but the checks kept being
-            # interrupted (e.g. other people in view). Down too long after a fall: raise the alert.
-            self.state = CONFIRMED_FALL
+            self.state = LYING
             return self.state
         if fsm_state != CONFIRMED_FALL:
             self.down_since = self.down_anchor = None
@@ -146,7 +130,7 @@ class PersonTrack:
             self.down_since, self.down_anchor = now, center_y
         if self.down_anchor - center_y > s.rise_tolerance:      # box centre rose: getting up
             self.fsm.reset()
-            self.down_since = self.down_anchor = self.episode_start = None
+            self.down_since = self.down_anchor = None
             self.state = NORMAL
             self.alerted = False
             return self.state
