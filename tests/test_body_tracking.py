@@ -118,7 +118,7 @@ class MultiPersonFallTests(unittest.TestCase):
         self.assertEqual(states(history, 1)[-1], NORMAL)
 
     def test_slow_lying_down_without_descent_is_not_a_fall(self):
-        m = monitor(lying_alert_seconds=1e9)
+        m = monitor()
         script = [[det(1, lying())] for _ in range(30)]               # e.g. already lying on a sofa
         history = run(m, script)
         self.assertNotIn(CONFIRMED_FALL, states(history, 1))
@@ -151,7 +151,7 @@ class MultiPersonFallTests(unittest.TestCase):
 
     def test_person_found_lying_too_long_is_alerted_once(self):
         m = monitor()
-        history = run(m, [[det(1, lying())] for _ in range(50)])      # 10 s lying, no fall seen
+        history = run(m, [[det(1, lying())] for _ in range(160)])     # 32 s lying, no fall seen
         self.assertEqual(states(history, 1)[0], LYING)
         self.assertEqual(states(history, 1)[-1], CONFIRMED_FALL)
         self.assertEqual(sum(p["new_alert"] for people in history for p in people), 1)
